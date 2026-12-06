@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="vpn_choice_title">VPN app</string>
+    <string name="vpn_choice_state">VPN app: %1$s</string>
+    <string name="vpn_choice_config">Use configuration file</string>
+    <string name="vpn_choice_wifi">Wi-Fi settings</string>
     <string name="app_name">Home</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>
@@ -143,4 +147,13 @@
     <string name="update_install">Install update</string>
     <string name="update_none">No compatible update is available.</string>
     <string name="update_failed">The update could not be completed. Try again or check your TV’s installation settings.</string>
+    <string name="update_install_version">Install update %1$s</string>
+    <string name="update_check_version">Check for updates · %1$s</string>
+    <string name="update_versions">Installed %1$s\nAvailable %2$s</string>
+    <string name="update_check_failed">Could not check GitHub Releases. Check your connection and try again.</string>
+    <string name="update_download_failed">Download failed. Check your connection or available storage.</string>
+    <string name="update_invalid_apk">The APK failed verification. Check for the update again.</string>
+    <string name="update_progress">Downloading update · %1$d%%</string>
+    <string name="update_verifying">Verifying update…</string>
+    <string name="update_permission_needed">Allow TV Home to install apps in TV settings, then try again.</string>
 </resources>

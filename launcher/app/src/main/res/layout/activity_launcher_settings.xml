@@ -110,6 +110,11 @@
             android:textSize="14sp" />
 
         <TextView
+            android:id="@+id/vpnChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="18dp" />
+
+        <TextView
             android:id="@+id/defaultHomeChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="28dp"

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="vpn_choice_title">VPN 應用程式</string>
+    <string name="vpn_choice_state">VPN 應用程式：%1$s</string>
+    <string name="vpn_choice_config">使用設定檔</string>
+    <string name="vpn_choice_wifi">Wi-Fi 設定</string>
     <string name="app_name">主畫面</string>
     <string name="inputs">輸入來源</string>
     <string name="wifi">Wi-Fi</string>
@@ -134,4 +138,13 @@
     <string name="update_install">安裝更新</string>
     <string name="update_none">沒有相容的更新。</string>
     <string name="update_failed">無法完成更新。請重試或檢查電視的安裝設定。</string>
+    <string name="update_install_version">安裝更新 %1$s</string>
+    <string name="update_check_version">檢查更新 · %1$s</string>
+    <string name="update_versions">已安裝 %1$s\n可更新至 %2$s</string>
+    <string name="update_check_failed">無法檢查 GitHub 版本。請檢查網路連線後重試。</string>
+    <string name="update_download_failed">下載失敗。請檢查網路連線或可用空間。</string>
+    <string name="update_invalid_apk">APK 驗證失敗。請重新檢查更新。</string>
+    <string name="update_progress">正在下載更新 · %1$d%%</string>
+    <string name="update_verifying">正在驗證更新…</string>
+    <string name="update_permission_needed">請在電視設定中允許 TV Home 安裝應用程式後重試。</string>
 </resources>

@@ -531,7 +531,12 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
             public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent, @NonNull View child,
                                                          @NonNull Rect rect, boolean immediate,
                                                          boolean focusedChildVisible) {
-                if (dockRow && getPosition(child) < COLUMNS) return false;
+                if (dockRow) {
+                    if (getPosition(child) < COLUMNS) return false;
+                    // The focused lower tile will be revealed by onTileFocused at the grid anchor.
+                    // Skip RecyclerView's nearer scroll before it can start a second animation.
+                    if (child.hasFocus() && shouldAnchorGrid(child)) return false;
+                }
                 int top = child.getTop() + rect.top;
                 int bottom = top + rect.height();
                 // A row already fully on screen stays put, even inside the bottom padding (the last row
@@ -1536,15 +1541,15 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
             showHero(position, shelfAnchor);
         } else {
             // A plain grid (dock_row false) has no dock to carry the glow, so it follows every tile there.
-            boolean enteringGrid = dockRow && compactPreview.getVisibility() != View.VISIBLE;
+            boolean anchorGrid = dockRow && shouldAnchorGrid(item);
             if (dockRow) {
                 hideHero();
                 showCompactPreview(position);
             } else {
                 showGlowOnly(position);
             }
-            int scroll = item.getTop() - Math.round(32 * density);
-            if (enteringGrid && scroll > 0) {
+            if (anchorGrid) {
+                int scroll = item.getTop() - gridAnchor();
                 if (animations) scrollForFocus(grid, scroll);
                 else grid.scrollBy(0, scroll);
             } else {
@@ -1552,6 +1557,14 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
                 grid.requestChildRectangleOnScreen(item, revealRect, !animations);
             }
         }
+    }
+
+    private boolean shouldAnchorGrid(View item) {
+        return compactPreview.getVisibility() != View.VISIBLE && item.getTop() > gridAnchor();
+    }
+
+    private int gridAnchor() {
+        return Math.round(32 * density);
     }
 
     private void scrollForFocus(RecyclerView target, int dy) {

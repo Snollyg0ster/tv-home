@@ -38,6 +38,7 @@ public final class LauncherSettingsActivity extends LauncherActivity {
     private TextView animationsChoice;
     private TextView advancedChoice;
     private TextView navigationHintsChoice;
+    private TextView vpnChoice;
     private TextView followThemeChoice;
     private int columns;
     private int rowsBelowDock;
@@ -134,6 +135,9 @@ public final class LauncherSettingsActivity extends LauncherActivity {
             setResult(RESULT_OK);
             refresh();
         });
+        vpnChoice = findViewById(R.id.vpnChoice);
+        refreshVpnChoice(config.vpnApp);
+        vpnChoice.setOnClickListener(v -> showVpnPicker());
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v -> {
             Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();
             open(new Intent(Settings.ACTION_HOME_SETTINGS));
@@ -141,10 +145,15 @@ public final class LauncherSettingsActivity extends LauncherActivity {
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(new Intent(Settings.ACTION_SETTINGS)));
         updateChoice = findViewById(R.id.updateChoice);
+        resetUpdateStatus();
         updateChoice.setOnClickListener(v -> {
+            if (updateBusy) return;
+            ReleaseUpdates.Release pending = ReleaseUpdates.pending(this);
             if (readyUpdate != null) installUpdate(true);
+            else if (pending != null) verifyPendingUpdate(pending);
             else if (availableUpdate != null) showUpdate(availableUpdate);
-            else runUpdateTask(R.string.update_checking, () -> ReleaseUpdates.check(this), this::onUpdateChecked);
+            else runUpdateTask(R.string.update_checking, R.string.update_check_failed,
+                        () -> ReleaseUpdates.check(this), this::onUpdateChecked);
         });
         refresh();
         languageChanged = state != null && state.getBoolean(LANGUAGE_CHANGED);
@@ -162,7 +171,7 @@ public final class LauncherSettingsActivity extends LauncherActivity {
         state.putBoolean(LANGUAGE_CHANGED, languageChanged);
     }
 
-    private <T> void runUpdateTask(int status, Callable<T> operation, Consumer<T> success) {
+    private <T> void runUpdateTask(int status, int failureMessage, Callable<T> operation, Consumer<T> success) {
         if (updateBusy) return;
         updateBusy = true;
         updateChoice.setText(status);
@@ -179,7 +188,9 @@ public final class LauncherSettingsActivity extends LauncherActivity {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     resetUpdateStatus();
-                    Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
+                    int message = failure instanceof ReleaseUpdates.InvalidApkException
+                            ? R.string.update_invalid_apk : failureMessage;
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 });
             }
         });
@@ -187,7 +198,13 @@ public final class LauncherSettingsActivity extends LauncherActivity {
 
     private void resetUpdateStatus() {
         updateBusy = false;
-        updateChoice.setText(readyUpdate == null ? R.string.update_check : R.string.update_install);
+        ReleaseUpdates.Release pending = ReleaseUpdates.pending(this);
+        if (pending != null) {
+            updateChoice.setText(getString(R.string.update_install_version, pending.label()));
+        } else {
+            readyUpdate = null;
+            updateChoice.setText(getString(R.string.update_check_version, ReleaseUpdates.installedLabel(this)));
+        }
     }
 
     private void onUpdateChecked(ReleaseUpdates.Release release) {
@@ -206,17 +223,41 @@ public final class LauncherSettingsActivity extends LauncherActivity {
         resetUpdateStatus();
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.update_title)
-                .setMessage(getString(R.string.update_available, release.label()))
+                .setMessage(getString(R.string.update_versions, ReleaseUpdates.installedLabel(this), release.label()))
                 .setPositiveButton(R.string.update_download, (window, which) ->
-                        runUpdateTask(R.string.update_downloading, () -> ReleaseUpdates.download(this, release), apk -> {
-                            readyUpdate = apk;
-                            resetUpdateStatus();
-                            if (hasWindowFocus()) installUpdate(true);
-                        }))
+                        runUpdateTask(R.string.update_downloading, R.string.update_download_failed,
+                                () -> ReleaseUpdates.download(this, release, this::updateProgress), this::onUpdateReady))
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
         styleDialogButton(dialog, AlertDialog.BUTTON_POSITIVE);
         styleDialogButton(dialog, AlertDialog.BUTTON_NEGATIVE).requestFocus();
+    }
+
+    private void updateProgress(int percent) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed() && updateBusy) {
+                updateChoice.setText(getString(R.string.update_progress, percent));
+            }
+        });
+    }
+
+    private void verifyPendingUpdate(ReleaseUpdates.Release release) {
+        runUpdateTask(R.string.update_verifying, R.string.update_invalid_apk, () -> {
+            try {
+                return ReleaseUpdates.verifyPending(this, release);
+            } catch (Exception failure) {
+                ReleaseUpdates.discardPending(this);
+                throw failure;
+            }
+        }, apk -> {
+            onUpdateReady(apk);
+            if (hasWindowFocus()) installUpdate(true);
+        });
+    }
+
+    private void onUpdateReady(File apk) {
+        readyUpdate = apk;
+        resetUpdateStatus();
     }
 
     private void installUpdate(boolean askForPermission) {
@@ -242,14 +283,53 @@ public final class LauncherSettingsActivity extends LauncherActivity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == INSTALL_PERMISSION_REQUEST && getPackageManager().canRequestPackageInstalls()) {
-            installUpdate(false);
-        }
+        if (requestCode != INSTALL_PERMISSION_REQUEST) return;
+        if (getPackageManager().canRequestPackageInstalls()) installUpdate(false);
+        else Toast.makeText(this, R.string.update_permission_needed, Toast.LENGTH_LONG).show();
     }
 
     @Override protected void onDestroy() {
         updateWorker.shutdownNow();
         super.onDestroy();
+    }
+
+    private void refreshVpnChoice(String packageName) {
+        String label = VpnApps.isLaunchable(getPackageManager(), packageName)
+                ? VpnApps.label(getPackageManager(), packageName) : getString(R.string.vpn_choice_wifi);
+        vpnChoice.setText(getString(R.string.vpn_choice_state, label));
+    }
+
+    private void showVpnPicker() {
+        List<VpnApps.App> apps = VpnApps.list(getPackageManager());
+        CharSequence[] labels = new CharSequence[apps.size() + 2];
+        labels[0] = getString(R.string.vpn_choice_config);
+        labels[1] = getString(R.string.vpn_choice_wifi);
+        String current = choices.getString(Config.VPN_APP_KEY, null);
+        int checked = current == null ? 0 : current.isEmpty() ? 1 : -1;
+        for (int i = 0; i < apps.size(); i++) {
+            VpnApps.App app = apps.get(i);
+            labels[i + 2] = app.label();
+            if (app.packageName().equals(current)) checked = i + 2;
+        }
+        AlertDialog picker = new AlertDialog.Builder(this)
+                .setTitle(R.string.vpn_choice_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    SharedPreferences.Editor edit = choices.edit();
+                    if (which == 0) edit.remove(Config.VPN_APP_KEY);
+                    else edit.putString(Config.VPN_APP_KEY, which == 1 ? "" : apps.get(which - 2).packageName());
+                    edit.apply();
+                    refreshVpnChoice(Config.load(this).vpnApp);
+                    setResult(RESULT_OK);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        styleDialogButton(picker, AlertDialog.BUTTON_NEGATIVE);
+        ListView list = picker.getListView();
+        list.setSelector(R.drawable.settings_choice_bg);
+        list.setFocusableInTouchMode(true);
+        list.requestFocusFromTouch();
+        list.setSelection(Math.max(0, checked));
     }
 
     private void showLanguagePicker() {

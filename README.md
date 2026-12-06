@@ -33,7 +33,7 @@ APK updates require the same signing certificate as the installed copy. Uninstal
 
 ## Update on the TV
 
-Open **Launcher settings → Check for updates**. Select **Download** if a new version is available, then confirm the update in Android’s installer. Your favorites and preferences carry over when updating a compatible installation. Your TV may ask you to allow TV Home to install apps the first time.
+Open **Launcher settings → Check for updates**. Select **Download** if a new version is available. You can leave settings once the download finishes and return to **Install update** later. Confirm installation in Android’s installer. Your favorites and preferences carry over when updating a compatible installation. Your TV may ask you to allow TV Home to install apps the first time.
 
 APK updates require the same signing certificate. Earlier APK copies signed with a different certificate cannot upgrade directly to this release.
 
@@ -49,7 +49,9 @@ Historical on-device comparison against the stock **Android TV Home** (`com.goog
 
 These measurements are from earlier builds on one device. Firmware, installed apps, and the set of visible rows can change the results. First displayed frame measures rendering rather than when a tile first responds to the remote.
 
-## Optional VPN configuration
+## Choose a VPN app
+
+Open **Launcher settings → VPN app** to choose an installed VPN app or have the network button open Wi-Fi settings. Select **Use configuration file** to use an existing `vpn_app` setting.
 
 Use `config.json` in the launcher's external files directory. Merge the setting below into your existing file and restart TV Home. Replace the example package with the package of your VPN app.
 

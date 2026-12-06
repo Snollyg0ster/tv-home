@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -19,6 +20,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,7 +36,58 @@ final class ReleaseUpdates {
 
     record Release(long version, String label, String url, long size, String digest) { }
 
+    private static final String UPDATE_PREFS = "release_updates";
+
     private ReleaseUpdates() { }
+
+    static String installedLabel(Context context) {
+        try {
+            return installed(context).versionName;
+        } catch (PackageManager.NameNotFoundException impossible) {
+            return "";
+        }
+    }
+
+    static Release pending(Context context) {
+        SharedPreferences prefs = preferences(context);
+        long version = prefs.getLong("version", 0);
+        String label = prefs.getString("label", "");
+        String digest = prefs.getString("digest", "");
+        long size = prefs.getLong("size", 0);
+        File file = apkFile(context);
+        try {
+            if (version > version(installed(context)) && size > 0 && file.length() == size
+                    && DIGEST.matcher("sha256:" + digest).matches()) {
+                return new Release(version, label, "", size, digest);
+            }
+        } catch (PackageManager.NameNotFoundException impossible) {
+            return null;
+        }
+        return null;
+    }
+
+    static File verifyPending(Context context, Release release) throws Exception {
+        File file = apkFile(context);
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = new java.io.FileInputStream(file)) {
+            if (copy(input, null, release.size(), digest, null) != release.size()) throw new IOException("Incomplete APK");
+        }
+        verify(context, release, file, digest);
+        return file;
+    }
+
+    static void discardPending(Context context) {
+        preferences(context).edit().clear().apply();
+        apkFile(context).delete();
+    }
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static File apkFile(Context context) {
+        return new File(new File(context.getCacheDir(), "updates"), "tv-home-update.apk");
+    }
 
     static Release check(Context context) throws Exception {
         PackageInfo installed = installed(context);
@@ -47,7 +100,7 @@ final class ReleaseUpdates {
             if (status != HttpURLConnection.HTTP_OK) throw new IOException("Release lookup failed: " + status);
             ByteArrayOutputStream data = new ByteArrayOutputStream();
             try (InputStream input = connection.getInputStream()) {
-                copy(input, data, MAX_RESPONSE, null);
+                copy(input, data, MAX_RESPONSE, null, null);
             }
             JSONObject release = new JSONObject(new String(data.toByteArray(), StandardCharsets.UTF_8));
             String tag = release.getString("tag_name");
@@ -75,10 +128,10 @@ final class ReleaseUpdates {
         }
     }
 
-    static File download(Context context, Release release) throws Exception {
-        File directory = new File(context.getCacheDir(), "updates");
+    static File download(Context context, Release release, IntConsumer progress) throws Exception {
+        File apk = apkFile(context);
+        File directory = apk.getParentFile();
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Unable to create update directory");
-        File apk = new File(directory, "tv-home-update.apk");
         File partial = File.createTempFile("update-", ".apk", context.getCacheDir());
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -86,26 +139,34 @@ final class ReleaseUpdates {
             try {
                 if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("Download failed");
                 try (InputStream input = connection.getInputStream(); OutputStream output = new FileOutputStream(partial)) {
-                    if (copy(input, output, release.size(), digest) != release.size()) throw new IOException("Incomplete APK");
+                    if (copy(input, output, release.size(), digest, progress) != release.size()) throw new IOException("Incomplete APK");
                 }
             } finally {
                 connection.disconnect();
             }
-            if (!release.digest().equals(hex(digest.digest()))) throw new IOException("APK checksum mismatch");
-            PackageInfo installed = installed(context);
-            PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(partial.getPath(), signingFlags());
-            String expectedSigner = signer(installed);
-            if (candidate == null || !installed.packageName.equals(candidate.packageName)
-                    || version(candidate) != release.version() || version(candidate) <= version(installed)
-                    || expectedSigner == null || !expectedSigner.equals(signer(candidate))) {
-                throw new IOException("Incompatible or invalid APK");
-            }
+            verify(context, release, partial, digest);
             android.system.Os.rename(partial.getPath(), apk.getPath());
+            preferences(context).edit().putLong("version", release.version()).putString("label", release.label())
+                    .putString("digest", release.digest()).putLong("size", release.size()).apply();
             return apk;
         } finally {
             partial.delete();
         }
     }
+
+    private static void verify(Context context, Release release, File apk, MessageDigest digest) throws Exception {
+        if (!release.digest().equals(hex(digest.digest()))) throw new InvalidApkException();
+        PackageInfo installed = installed(context);
+        PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(apk.getPath(), signingFlags());
+        String expectedSigner = signer(installed);
+        if (candidate == null || !installed.packageName.equals(candidate.packageName)
+                || version(candidate) != release.version() || version(candidate) <= version(installed)
+                || expectedSigner == null || !expectedSigner.equals(signer(candidate))) {
+            throw new InvalidApkException();
+        }
+    }
+
+    static final class InvalidApkException extends IOException { }
 
     private static HttpURLConnection connect(String address, String accept) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
@@ -116,18 +177,25 @@ final class ReleaseUpdates {
         return connection;
     }
 
-    private static long copy(InputStream input, OutputStream output, long limit, MessageDigest digest)
+    private static long copy(InputStream input, OutputStream output, long limit, MessageDigest digest,
+                             IntConsumer progress)
             throws IOException {
         long copied = 0;
         byte[] buffer = new byte[8192];
         int length;
+        int progressStep = -1;
         while ((length = input.read(buffer)) != -1) {
             copied += length;
             if (Thread.currentThread().isInterrupted() || copied > limit) {
                 throw new IOException("Release download interrupted or too large");
             }
-            output.write(buffer, 0, length);
+            if (output != null) output.write(buffer, 0, length);
             if (digest != null) digest.update(buffer, 0, length);
+            int step = (int) (copied * 20 / limit);
+            if (progress != null && step > progressStep) {
+                progressStep = step;
+                progress.accept(step * 5);
+            }
         }
         return copied;
     }

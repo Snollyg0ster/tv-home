@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="vpn_choice_title">Приложение VPN</string>
+    <string name="vpn_choice_state">Приложение VPN: %1$s</string>
+    <string name="vpn_choice_config">Использовать файл настроек</string>
+    <string name="vpn_choice_wifi">Настройки Wi-Fi</string>
     <string name="app_name">Главный экран</string>
     <string name="inputs">Источники</string>
     <string name="wifi">Wi-Fi</string>
@@ -131,4 +135,13 @@
     <string name="update_install">Установить обновление</string>
     <string name="update_none">Совместимых обновлений нет.</string>
     <string name="update_failed">Обновление не удалось. Повторите попытку или проверьте настройки установки на телевизоре.</string>
+    <string name="update_install_version">Установить обновление %1$s</string>
+    <string name="update_check_version">Проверить обновления · %1$s</string>
+    <string name="update_versions">Установлена версия %1$s\nДоступна версия %2$s</string>
+    <string name="update_check_failed">Не удалось проверить релизы GitHub. Проверьте подключение и повторите попытку.</string>
+    <string name="update_download_failed">Не удалось скачать обновление. Проверьте подключение или свободное место.</string>
+    <string name="update_invalid_apk">APK не прошёл проверку. Проверьте наличие обновления ещё раз.</string>
+    <string name="update_progress">Скачивание обновления · %1$d%%</string>
+    <string name="update_verifying">Проверка APK…</string>
+    <string name="update_permission_needed">Разрешите TV Home устанавливать приложения в настройках телевизора и повторите попытку.</string>
 </resources>
