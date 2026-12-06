@@ -506,7 +506,7 @@
         android:singleLine="true"
         android:textColor="#FFFFFFFF"
         android:textSize="19sp"
-        android:visibility="gone" />
+        android:visibility="invisible" />
 
 
     <TextView

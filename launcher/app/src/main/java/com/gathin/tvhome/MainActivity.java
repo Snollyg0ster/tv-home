@@ -1544,7 +1544,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
                 else scrollForFocus(grid, dy);
             }
             compactPreview.animate().cancel();
-            compactPreview.setVisibility(View.GONE);
+            compactPreview.setVisibility(View.INVISIBLE);
             int shelfAnchor = 0;
             if (!usesStaticShelf()) {
                 tileRect.set(0, 0, card.getWidth(), card.getHeight());
@@ -1599,6 +1599,8 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
             gridWarmupScheduled = true;
             grid.postOnAnimation(warmGrid);
         } else {
+            // Leave the caption measured while it is still invisible.
+            bindCompactPreview(Math.min(lastFocused + COLUMNS, adapter.appCount() - 1));
             gridWarmupDone = true;
         }
     }
@@ -1736,7 +1738,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
         updateHeroDots(position);
     }
 
-    private void showCompactPreview(int position) {
+    private void bindCompactPreview(int position) {
         String label = adapter.labelAt(position);
         if (!android.text.TextUtils.equals(label, compactPreview.getText())) compactPreview.setText(label);
         Drawable source = adapter.iconAt(position);
@@ -1749,6 +1751,10 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
             }
             compactPreview.setCompoundDrawablesRelative(icon, null, null, null);
         }
+    }
+
+    private void showCompactPreview(int position) {
+        bindCompactPreview(position);
         if (compactPreview.getVisibility() == View.VISIBLE) return;
         compactPreview.setVisibility(View.VISIBLE);
         compactPreview.setAlpha(animations ? 0f : 1f);
@@ -2214,7 +2220,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
         libraryFocusPending = false;
 
         hideHero();
-        compactPreview.setVisibility(View.GONE);
+        compactPreview.setVisibility(View.INVISIBLE);
     }
 
     @Override public void onLibraryUp() {
