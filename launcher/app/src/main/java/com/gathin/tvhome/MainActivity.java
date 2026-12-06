@@ -265,6 +265,10 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
     private Future<?> previewJob;
     private android.os.CancellationSignal previewCancellation;
     private final Runnable loadShelfPreview = this::loadShelfPreview;
+    private static final long GRID_WARMUP_DELAY_MS = 800L;
+    private final Runnable warmGrid = this::warmGrid;
+    private boolean gridWarmupScheduled;
+    private boolean gridWarmupDone;
     private final android.view.animation.DecelerateInterpolator gridEase =
             new android.view.animation.DecelerateInterpolator();
     private ImageView featuredImage;
@@ -623,6 +627,8 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
             public void onScrollStateChanged(@NonNull RecyclerView rv, int state) {
                 boolean scrolling = rv.getScrollState() != RecyclerView.SCROLL_STATE_IDLE;
                 adapter.setArtworkScrolling(scrolling);
+                if (scrolling) cancelGridWarmup();
+                else scheduleGridWarmup();
                 if (!scrolling && featuredUpdatePending && heroShown && lastFocused < COLUMNS) {
                     updateHeroWatchNext(lastFocused);
                 }
@@ -760,6 +766,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
         promptsPaused = false;
         if (catalogDirty) reloadApps(catalog == null);
         resumed = true;
+        scheduleGridWarmup();
         if (bootSplash) {
             if (SystemClock.elapsedRealtime() < splashWindowEnd) showSplash();
             else if (!splashShowing) splash.setVisibility(View.GONE);
@@ -945,6 +952,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
         cancelShelfPreview();
         adapter.setArtworkVisible(false);
         resumed = false;
+        cancelGridWarmup();
         cancelEditFocus();
         // Another app or an input took over (or a key skipped it): the splash never waits behind it.
         if (bootSplash) {
@@ -1002,12 +1010,16 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
                 initialFocusPending = false;
                 if (!homeInteracted && openPopup == null) restoreFocus();
             }
+            scheduleGridWarmup();
             showCardPrompt();
+        } else {
+            cancelGridWarmup();
         }
     }
 
     @Override
     protected void onDestroy() {
+        cancelGridWarmup();
         super.onDestroy();
         if (bootSplash) unregisterReceiver(screenOnReceiver);
         if (sounds != null) sounds.release();
@@ -1115,6 +1127,7 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             homeInteracted = true;
             navigationRevision++;
+            cancelGridWarmup();
         }
         if (splashShowing && !isVolumeKey(event.getKeyCode())) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) hideSplash(200);
@@ -1539,7 +1552,9 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
                 shelfAnchor = tileRect.top - (scroll ? dy : 0);
             }
             showHero(position, shelfAnchor);
+            scheduleGridWarmup();
         } else {
+            finishGridWarmup();
             // A plain grid (dock_row false) has no dock to carry the glow, so it follows every tile there.
             boolean anchorGrid = dockRow && shouldAnchorGrid(item);
             if (dockRow) {
@@ -1557,6 +1572,46 @@ public class MainActivity extends LauncherActivity implements AppAdapter.TileLis
                 grid.requestChildRectangleOnScreen(item, revealRect, !animations);
             }
         }
+    }
+
+    private boolean canWarmGrid() {
+        return !gridWarmupDone && resumed && dockRow && animations && !splashShowing && !reordering
+                && hasWindowFocus() && openPopup == null && lastFocused < COLUMNS
+                && adapter.appCount() > COLUMNS && grid.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                && grid.findFocus() != null;
+    }
+
+    private void scheduleGridWarmup() {
+        if (gridWarmupScheduled || !canWarmGrid()) return;
+        gridWarmupScheduled = true;
+        grid.postDelayed(warmGrid, GRID_WARMUP_DELAY_MS);
+    }
+
+    private void warmGrid() {
+        gridWarmupScheduled = false;
+        if (!canWarmGrid()) return;
+        if (grid.isLayoutRequested() || grid.hasPendingAdapterUpdates()) {
+            scheduleGridWarmup();
+            return;
+        }
+        // One small allocation per frame while idle, only until the first row is ready.
+        if (adapter.warmRecycledTile(grid)) {
+            gridWarmupScheduled = true;
+            grid.postOnAnimation(warmGrid);
+        } else {
+            gridWarmupDone = true;
+        }
+    }
+
+    private void cancelGridWarmup() {
+        if (!gridWarmupScheduled) return;
+        grid.removeCallbacks(warmGrid);
+        gridWarmupScheduled = false;
+    }
+
+    private void finishGridWarmup() {
+        cancelGridWarmup();
+        gridWarmupDone = true;
     }
 
     private boolean shouldAnchorGrid(View item) {

@@ -870,6 +870,19 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     boolean hasFooter() { return showLibrary || !watchNext.isEmpty(); }
     boolean isFooterAt(int position) { return hasFooter() && position == items.size(); }
 
+    /** Adds one unbound holder for the first scroll. Artwork and labels still bind on demand. */
+    boolean warmRecycledTile(RecyclerView grid) {
+        int count = Math.min(dockSize, appCount() - dockSize);
+        if (count <= 0) return false;
+        int viewType = getItemViewType(dockSize);
+        RecyclerView.RecycledViewPool pool = grid.getRecycledViewPool();
+        int recycled = pool.getRecycledViewCount(viewType);
+        if (recycled >= count) return false;
+        if (count > 5) pool.setMaxRecycledViews(viewType, count);
+        pool.putRecycledView(createViewHolder(grid, viewType));
+        return recycled + 1 < count;
+    }
+
     @Override public int getItemViewType(int position) { return isFooterAt(position) ? 1 : 0; }
 
     boolean containsPackage(String pkg) {
