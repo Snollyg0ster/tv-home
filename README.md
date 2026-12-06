@@ -35,7 +35,7 @@ APK updates require the same signing certificate as the installed copy. Uninstal
 
 Open **Launcher settings → Check for updates**. Select **Download** if a new version is available. You can leave settings once the download finishes and return to **Install update** later. Confirm installation in Android’s installer. Your favorites and preferences carry over when updating a compatible installation. Your TV may ask you to allow TV Home to install apps the first time.
 
-APK updates require the same signing certificate. Earlier APK copies signed with a different certificate cannot upgrade directly to this release.
+APK updates require the same signing certificate. Earlier APK copies signed with a different certificate cannot upgrade directly to this release. If an earlier launcher rejects a downloaded APK on Android 10, install the current APK over it once, then use Launcher settings for subsequent updates.
 
 ## Performance
 

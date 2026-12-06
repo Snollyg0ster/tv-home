@@ -157,7 +157,9 @@ final class ReleaseUpdates {
     private static void verify(Context context, Release release, File apk, MessageDigest digest) throws Exception {
         if (!release.digest().equals(hex(digest.digest()))) throw new InvalidApkException();
         PackageInfo installed = installed(context);
-        PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(apk.getPath(), signingFlags());
+        // Android 10 only collects archive certificates when GET_SIGNATURES is also requested.
+        int archiveFlags = signingFlags() | PackageManager.GET_SIGNATURES;
+        PackageInfo candidate = context.getPackageManager().getPackageArchiveInfo(apk.getPath(), archiveFlags);
         String expectedSigner = signer(installed);
         if (candidate == null || !installed.packageName.equals(candidate.packageName)
                 || version(candidate) != release.version() || version(candidate) <= version(installed)
