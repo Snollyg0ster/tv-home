@@ -17,7 +17,7 @@ A lightweight home screen for Android TV 8.0 and newer. Browse all launchable ap
 
 ## Install
 
-1. [Download the APK](downloads/android-tv-home.apk?raw=true) and install it on your TV. If your firmware supports APK installation from a file manager, you can open it directly there. You can also install it with [ADB](https://developer.android.com/tools/adb).
+1. [Download the APK from Releases](https://github.com/Snollyg0ster/tv-home/releases/latest) and install it on your TV. If your firmware supports APK installation from a file manager, you can open it directly there. You can also install it with [ADB](https://developer.android.com/tools/adb).
 2. Open **Home** once. In Android TV settings, choose it as the default Home app if your firmware offers that choice.
 3. For the language picker, select the gear on Home, then **Launcher settings → Language**.
 
@@ -30,6 +30,12 @@ adb -s SERIAL shell am start -n com.gathin.tvhome/.MainActivity
 Replace `SERIAL` with the device shown by `adb devices`. If your TV supports selecting Home over ADB, run `adb -s SERIAL shell cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity`. Firmware controls whether third-party Home activities can become the default.
 
 APK updates require the same signing certificate as the installed copy. Uninstalling clears launcher preferences, including favorite order.
+
+## Update on the TV
+
+Open **Launcher settings → Check for updates**. Select **Download** if a new version is available, then confirm the update in Android’s installer. Your favorites and preferences carry over when updating a compatible installation. Your TV may ask you to allow TV Home to install apps the first time.
+
+APK updates require the same signing certificate. Earlier APK copies signed with a different certificate cannot upgrade directly to this release.
 
 ## Performance
 
@@ -65,5 +71,7 @@ cd launcher
 ```
 
 On Windows use `gradlew.bat`. The output is `launcher/app/build/outputs/apk/release/app-release.apk`.
+
+Release assets used by the updater follow `tv-home-<versionCode>-<signing certificate SHA-256>.apk`. Increase the Android version code for each release and sign it with the existing release key.
 
 Based on [cleanyourtv](https://github.com/Gathin23/cleanyourtv). Licensed under the [MIT License](LICENSE).

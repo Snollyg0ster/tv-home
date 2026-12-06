@@ -11,8 +11,8 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '2.4'
+        versionCode 6
+        versionName '2.5'
     }
 
     buildTypes {
@@ -21,7 +21,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
+            // Local builds use the configured local key. Sign published APKs with the retained release key.
             signingConfig signingConfigs.debug
         }
     }

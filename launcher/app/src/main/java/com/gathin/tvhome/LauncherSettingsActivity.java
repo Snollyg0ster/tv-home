@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.LinearLayout;
@@ -11,13 +12,25 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** Remote-friendly settings owned by the launcher; system settings stay one row away. */
 public final class LauncherSettingsActivity extends LauncherActivity {
     private static final String LANGUAGE_CHANGED = "language_changed";
+    private static final int INSTALL_PERMISSION_REQUEST = 43;
     private SharedPreferences choices;
+    private final ExecutorService updateWorker = Executors.newSingleThreadExecutor();
+    private TextView updateChoice;
+    private boolean updateBusy;
+    private File readyUpdate;
+    private ReleaseUpdates.Release availableUpdate;
     private boolean languageChanged;
     private final TextView[] columnChoices = new TextView[4];
     private final TextView[] rowChoices = new TextView[4];
@@ -127,6 +140,12 @@ public final class LauncherSettingsActivity extends LauncherActivity {
         });
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(new Intent(Settings.ACTION_SETTINGS)));
+        updateChoice = findViewById(R.id.updateChoice);
+        updateChoice.setOnClickListener(v -> {
+            if (readyUpdate != null) installUpdate(true);
+            else if (availableUpdate != null) showUpdate(availableUpdate);
+            else runUpdateTask(R.string.update_checking, () -> ReleaseUpdates.check(this), this::onUpdateChecked);
+        });
         refresh();
         languageChanged = state != null && state.getBoolean(LANGUAGE_CHANGED);
         if (languageChanged) {
@@ -141,6 +160,96 @@ public final class LauncherSettingsActivity extends LauncherActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean(LANGUAGE_CHANGED, languageChanged);
+    }
+
+    private <T> void runUpdateTask(int status, Callable<T> operation, Consumer<T> success) {
+        if (updateBusy) return;
+        updateBusy = true;
+        updateChoice.setText(status);
+        updateWorker.execute(() -> {
+            try {
+                T result = operation.call();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    resetUpdateStatus();
+                    success.accept(result);
+                });
+            } catch (Exception failure) {
+                android.util.Log.w("TvHome.Update", "Update operation failed", failure);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    resetUpdateStatus();
+                    Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void resetUpdateStatus() {
+        updateBusy = false;
+        updateChoice.setText(readyUpdate == null ? R.string.update_check : R.string.update_install);
+    }
+
+    private void onUpdateChecked(ReleaseUpdates.Release release) {
+        if (release == null) {
+            if (hasWindowFocus()) Toast.makeText(this, R.string.update_none, Toast.LENGTH_LONG).show();
+        } else if (hasWindowFocus()) {
+            showUpdate(release);
+        } else {
+            availableUpdate = release;
+            updateChoice.setText(R.string.update_title);
+        }
+    }
+
+    private void showUpdate(ReleaseUpdates.Release release) {
+        availableUpdate = null;
+        resetUpdateStatus();
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.update_title)
+                .setMessage(getString(R.string.update_available, release.label()))
+                .setPositiveButton(R.string.update_download, (window, which) ->
+                        runUpdateTask(R.string.update_downloading, () -> ReleaseUpdates.download(this, release), apk -> {
+                            readyUpdate = apk;
+                            resetUpdateStatus();
+                            if (hasWindowFocus()) installUpdate(true);
+                        }))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+        styleDialogButton(dialog, AlertDialog.BUTTON_POSITIVE);
+        styleDialogButton(dialog, AlertDialog.BUTTON_NEGATIVE).requestFocus();
+    }
+
+    private void installUpdate(boolean askForPermission) {
+        if (readyUpdate == null) return;
+        try {
+            if (askForPermission && !getPackageManager().canRequestPackageInstalls()) {
+                Intent permission = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.fromParts("package", getPackageName(), null));
+                try {
+                    startActivityForResult(permission, INSTALL_PERMISSION_REQUEST);
+                    return;
+                } catch (ActivityNotFoundException unavailable) {
+                    // Some TV firmware exposes this step only through its installer.
+                }
+            }
+            Uri apk = FileProvider.getUriForFile(this, getPackageName() + ".updates", readyUpdate);
+            startActivity(new Intent(Intent.ACTION_INSTALL_PACKAGE, apk)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (ActivityNotFoundException | SecurityException unable) {
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == INSTALL_PERMISSION_REQUEST && getPackageManager().canRequestPackageInstalls()) {
+            installUpdate(false);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        updateWorker.shutdownNow();
+        super.onDestroy();
     }
 
     private void showLanguagePicker() {

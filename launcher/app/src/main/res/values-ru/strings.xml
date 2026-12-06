@@ -122,4 +122,13 @@
     <string name="language_label">Язык</string>
     <string name="language_state">Язык: %1$s</string>
     <string name="language_system">Язык системы</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_title">Обновление TV Home</string>
+    <string name="update_available">Доступна версия %1$s. Скачать и установить?</string>
+    <string name="update_download">Скачать</string>
+    <string name="update_downloading">Скачивание обновления…</string>
+    <string name="update_install">Установить обновление</string>
+    <string name="update_none">Совместимых обновлений нет.</string>
+    <string name="update_failed">Обновление не удалось. Повторите попытку или проверьте настройки установки на телевизоре.</string>
 </resources>

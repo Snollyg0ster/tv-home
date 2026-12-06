@@ -125,4 +125,13 @@
     <string name="language_label">語言</string>
     <string name="language_state">語言：%1$s</string>
     <string name="language_system">系統語言</string>
+    <string name="update_check">檢查更新</string>
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_title">TV Home 更新</string>
+    <string name="update_available">版本 %1$s 已發布。要下載並安裝嗎？</string>
+    <string name="update_download">下載</string>
+    <string name="update_downloading">正在下載更新…</string>
+    <string name="update_install">安裝更新</string>
+    <string name="update_none">沒有相容的更新。</string>
+    <string name="update_failed">無法完成更新。請重試或檢查電視的安裝設定。</string>
 </resources>
